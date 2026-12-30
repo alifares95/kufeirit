@@ -6,7 +6,7 @@ A free, non-commercial 3D map of Kufeirit village, Jenin. Location is used only 
 
 ## Data and credits
 - Roads and places: © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/1-0/)
-- Buildings: OpenStreetMap and Microsoft Global ML Building Footprints, ODbL. Heights are estimates.
+- Buildings: outlines traced automatically from Esri World Imagery (21 October 2023), some from Microsoft Global ML Building Footprints (ODbL). Heights are estimates, measured from shadows where these were clear.
 - `scene.json` is derived from these databases and is available under the ODbL.
 - Terrain: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
 - Satellite photo: loaded live from Esri World Imagery (Esri, Vantor, Earthstar Geographics, and the GIS User Community). It is not stored here.

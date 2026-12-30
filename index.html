@@ -123,16 +123,16 @@ const T = {
   floors:n=>n<=1?'طابق واحد تقريباً':n==2?'طابقان تقريباً':`نحو ${num(n)} طوابق`,srcOsm:'مرسوم في OpenStreetMap',srcMs:'مكتشف آلياً من صور الأقمار الصناعية',
   cFrom:'انطلق من هنا',cTo:'اذهب إلى هنا',myB:'البيت الذي اخترته',m:'م',walk:m=>'نحو ' + (m === 1 ? 'دقيقة' : m === 2 ? 'دقيقتين' : num(m) + (m <= 10 ? ' دقائق' : ' دقيقة')) + ' مشياً',noRoute:'لا يوجد طريق مرسوم بين النقطتين بعد.',
   sBld:'مبنى',sRoad:'طريق',sPlace:'مكان',view2:'2D',view3:'3D',
-  aboutHtml:`<p>بُنيت هذه الخريطة مجاناً من بيانات مفتوحة: الطرق وأسماء الأماكن من OpenStreetMap، وحدود المباني من بيانات Microsoft المفتوحة، والتضاريس من بيانات الارتفاع المجانية.</p>
-  <ul><li>صورة الأرض من Esri، التُقطت في تشرين الأول ٢٠٢٣، وتحتاج إلى إنترنت.</li><li>ارتفاعات البيوت تقديرية (حسب مساحة البيت)، وبعض البيوت الجديدة قد لا تظهر.</li><li>المسارات تتبع الطرق المرسومة فقط.</li></ul>
+  aboutHtml:`<p>بُنيت هذه الخريطة مجاناً من بيانات مفتوحة: الطرق وأسماء الأماكن من OpenStreetMap، وأشكال البيوت مرسومة آلياً من صورة Esri (وبعضها من بيانات Microsoft المفتوحة)، والتضاريس من بيانات الارتفاع المجانية.</p>
+  <ul><li>صورة الأرض من Esri، التُقطت في تشرين الأول ٢٠٢٣، وتحتاج إلى إنترنت.</li><li>ارتفاعات البيوت تقديرية، محسوبة من طول ظلالها في الصورة حيث كان الظل واضحاً، وبعض البيوت الجديدة قد لا تظهر.</li><li>المسارات تتبع الطرق المرسومة فقط.</li></ul>
   <p><b>ساعد في تحسينها:</b> أضف اسم بيتك أو دكانك أو أي طريق ناقص في <a href="https://www.openstreetmap.org/#map=17/32.4435/35.2042">OpenStreetMap</a> (أو بتطبيق StreetComplete على الهاتف)، وستظهر الإضافات في تطبيقَي Organic Maps وOsmAnd المجانيين عند تحديث خرائطهما، وتظهر هنا عندما نحدّث بيانات هذه الصفحة.</p>`},
  en:{title:'Kufeirit',sub:'3D village map · Jenin district',find:'Find a place',q:'Mosque, school, shop…',dir:'How do I get there?',from:'From',to:'To',choose:'— choose —',
   tip:'Tap any house on the map to make it a start point or destination.',about:'About this map',load:'Loading the village…',bld:'House / building',
   floors:n=>n<=1?'about 1 floor':`about ${n} floors`,srcOsm:'Drawn in OpenStreetMap',srcMs:'Detected automatically from satellite images',
   cFrom:'Start here',cTo:'Go here',myB:'The house you picked',m:'m',walk:m=>`about ${m} min walk`,noRoute:'No mapped road connects these two points yet.',
   sBld:'buildings',sRoad:'roads',sPlace:'places',view2:'2D',view3:'3D',
-  aboutHtml:`<p>Built for free from open data: roads and place names from OpenStreetMap, building outlines from Microsoft's open building footprints, and terrain from free elevation data.</p>
-  <ul><li>The ground photo is from Esri, taken in October 2023, and needs internet.</li><li>House heights are estimates (from each footprint's size), and some new houses may be missing.</li><li>Directions follow mapped roads only.</li></ul>
+  aboutHtml:`<p>Built for free from open data: roads and place names from OpenStreetMap, house shapes traced automatically from the Esri photo (some from Microsoft's open footprints), and terrain from free elevation data.</p>
+  <ul><li>The ground photo is from Esri, taken in October 2023, and needs internet.</li><li>House heights are estimates, measured from shadows in the photo where the shadow was clear, and some new houses may be missing.</li><li>Directions follow mapped roads only.</li></ul>
   <p><b>Help improve it:</b> add your house, shop or a missing road in <a href="https://www.openstreetmap.org/#map=17/32.4435/35.2042">OpenStreetMap</a> (or with the StreetComplete phone app). Additions reach the free offline apps Organic Maps and OsmAnd when their maps update, and appear here when this page's data is refreshed.</p>`}
 };
 let L = 'ar';
@@ -252,8 +252,9 @@ const merc = (x, y, z) => { // local metres -> tile coordinates
  const lon = S.origin[0] + x / (111320 * Math.cos(S.origin[1] * Math.PI / 180)), lat = (S.origin[1] + y / 110574) * Math.PI / 180, n = 2 ** z;
  return [(lon + 180) / 360 * n, (1 - Math.asinh(Math.tan(lat)) / Math.PI) / 2 * n];
 };
+const shifted = (x, y, z) => merc(x - 4.6, y - 2.4, z);
 async function photoTexture(z, a, b, cover){
- const [ax, ay] = merc(a[0], a[1], z), [bx, by] = merc(b[0], b[1], z); // a = north-west, b = south-east
+ const [ax, ay] = shifted(a[0], a[1], z), [bx, by] = shifted(b[0], b[1], z); // a = north-west, b = south-east
  const x0 = Math.floor(ax), y0 = Math.floor(ay), nx = Math.floor(bx) - x0 + 1, ny = Math.floor(by) - y0 + 1;
  const cv = document.createElement('canvas'); cv.width = nx * 256; cv.height = ny * 256; const c = cv.getContext('2d');
  const jobs = []; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) jobs.push([i, j]);
@@ -265,7 +266,7 @@ async function photoTexture(z, a, b, cover){
  await Promise.all(Array.from({length: 8}, worker));
  if (bad > total * 0.05) throw new Error(`photo tiles missing: ${bad}/${total}`);
  const t = new THREE.CanvasTexture(cv); t.anisotropy = 8;
- return {t, uv: (x, y) => { const [u, v] = merc(x, y, z); return [(u - x0) / nx, 1 - (v - y0) / ny]; }};
+ return {t, uv: (x, y) => { const [u, v] = shifted(x, y, z); return [(u - x0) / nx, 1 - (v - y0) / ny]; }};
 }
 const DETAIL = [[-720, 860], [1010, -560]]; // the built-up part, in metres from the map centre
 let photoMeshes = null, photoOn = true, photoBusy = false;
@@ -304,10 +305,10 @@ async function startPhoto(){
 $('photo').onclick = () => { photoOn = !photoOn; if (!photoOn) note(''); applyPhoto(); if (photoOn) startPhoto(); };
 function buildBuildings(list){
  B = list.map(([h, osm, pts]) => {
-  let mn = Infinity, mx = -Infinity, cx = 0, cy = 0;
-  for (let i = 0; i < pts.length; i += 2){ const g = hAt(pts[i], pts[i+1]); mn = Math.min(mn, g); mx = Math.max(mx, g); cx += pts[i]; cy += pts[i+1]; }
+  let mn = Infinity, sum = 0, cx = 0, cy = 0;
+  for (let i = 0; i < pts.length; i += 2){ const g = hAt(pts[i], pts[i+1]); mn = Math.min(mn, g); sum += g; cx += pts[i]; cy += pts[i+1]; }
   const n = pts.length / 2;
-  return {pts, osm, h: h + (mx - mn), hEst: h, base: mn - 0.3, cx: cx/n, cy: cy/n};
+  return {pts, osm, h: h + 0.3 + (sum / n - mn), hEst: h, base: mn - 0.3, cx: cx/n, cy: cy/n};
  });
  const [g, tri] = footprintGeom(B.map((_, i) => i));
  triB = tri;
