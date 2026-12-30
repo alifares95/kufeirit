@@ -1,2 +1,2 @@
 // ArcGIS key for the live satellite photo (basemaps only). This file is public on the website.
-window.ESRI_KEY = '';
+window.ESRI_KEY = 'AAPTajbMMjO_N8DzaPkrhYOxjCg..SKDW6CjsNcLkYQZ8Y1gmS9kw7cKxxTAUbOEnWqlgmVBj5hmTwlg3DWGh6szK5bUWN1GkZBnyrdiHF6F0vtsqFPbQcfXB7UQNpRvOBSMYo2Ft40S6LAkXqwCXuhDHRqm7gd1FcDaEr9tBa7IeU7qQiGNtoqTdonVMB49WfZLKUDVfb3eujVNsY0BV5s9S0bpOuVsQ8xrVlSyXYzA65WSZRvx4nPHtiVOmLw0xidjOLVmqZTEP5ivEoTiG_w..AT1_oyOIvJXd';
