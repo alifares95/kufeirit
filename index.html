@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>كفيرت – خريطة ثلاثية الأبعاد</title>
+<meta name="claude:search" content="An interactive 3D map of a hillside village, built from open map data and free elevation data. Visitors spin and zoom the model, tap a place or a building, and get walking directions along the village roads. Arabic-first, with an English toggle, limestone houses on olive-toned hills. Similar to a 3D village model or an offline-style navigation map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f2e7,#16140f);--ink:light-dark(#2a2418,#f1ead9);--mute:light-dark(#6d6250,#b5a98f);
+--panel:light-dark(#fffaf0,#211e17);--line:light-dark(#e3d8c2,#3a3428);--olive:light-dark(#4f5b22,#c9d394);--accent:#c8102e;
+--sky:light-dark(#d5e6ee,#1c2a35)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 360px;height:100%}
+#map{position:relative;background:var(--sky);overflow:hidden;touch-action:none}
+#map canvas{display:block}
+header{position:absolute;inset-inline-start:14px;top:14px;pointer-events:none;z-index:3;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 16px 10px;box-shadow:0 2px 10px #0002;max-width:calc(100% - 90px)}
+h1{font:700 40px/1.05 "Reem Kufi",serif;margin:0;color:var(--olive)}
+header p{margin:2px 0 0;font-size:15px;color:var(--mute)}
+#tools{position:absolute;inset-inline-end:14px;top:14px;display:flex;flex-direction:column;gap:8px;z-index:3}
+.tb{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;box-shadow:0 2px 8px #0002;font-size:14px;font-weight:600}
+.tb svg{width:24px;height:24px}
+#photo[aria-pressed=false]{opacity:.55}
+#me{position:absolute;left:0;top:0;width:0;height:0;z-index:2;pointer-events:none}#me[hidden]{display:none}
+#me i{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 7px #1a73e855,0 2px 6px #0006}
+#me span{position:absolute;top:18px;left:0;transform:translateX(-50%);white-space:nowrap;background:#1a73e8;color:#fff;border-radius:999px;padding:1px 9px;font-size:13px;font-weight:600}
+#locate[aria-pressed=true]{color:#1a73e8}
+#note{position:absolute;inset-inline:0;bottom:44px;margin:auto;width:max-content;max-width:90%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:14px;z-index:3}
+#note:empty{display:none}
+#needle{transition:transform .1s linear}
+#labels{position:absolute;inset:0;pointer-events:none;z-index:2}
+.lab{position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;align-items:center;gap:5px;padding:3px 9px 3px 7px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 2px 6px #0003;pointer-events:auto;cursor:pointer}
+.lab i,.pl i{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.lab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.k-place_of_worship{background:#1f7a5a}.k-school{background:#2f5fa8}.k-kindergarten{background:#8a5fb5}.k-shop{background:#d07b1a}.k-pitch{background:#6a8f2b}
+#card{position:absolute;inset-inline:16px;bottom:34px;margin-inline:auto;max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 6px 20px #0003;z-index:4;display:none}
+#card.show{display:block}
+#card b{font-size:17px}
+#card .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+#attr{position:absolute;inset-inline:0;bottom:0;padding:3px 10px;font-size:11px;color:#3d3628;background:#fffaf0c0;z-index:3;direction:ltr;text-align:left}
+#attr a{color:inherit}
+#load{position:absolute;inset:0;display:grid;place-items:center;z-index:5;background:var(--sky);font-size:17px}
+aside{background:var(--panel);border-inline-start:1px solid var(--line);overflow-y:auto;padding:18px 18px 24px}
+aside h2{font:700 20px/1.2 "Reem Kufi",serif;margin:20px 0 8px}
+aside h2:first-child{margin-top:0}
+#q{width:100%;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+#list{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.pl{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid transparent;background:none;text-align:start}
+.pl:hover,.pl.on{background:var(--bg);border-color:var(--line)}
+.pl span{display:flex;flex-direction:column;line-height:1.3}
+.pl small{color:var(--mute);font-size:13px}
+label{display:block;font-size:14px;color:var(--mute);margin-top:8px}
+select{width:100%;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+#res{margin-top:12px;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);display:none}
+#res.show{display:block}
+#res strong{font:700 26px/1.1 "Reem Kufi",serif;color:var(--accent);display:block}
+details{margin-top:20px;border-top:1px solid var(--line);padding-top:12px;font-size:15px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details p,details li{color:var(--mute)}
+details a{color:var(--ink)}
+.stat{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 2px}
+.stat div{font-size:13px;color:var(--mute)}.stat b{display:block;font:700 24px/1.1 "Reem Kufi",serif;color:var(--ink)}
+@media(max-width:820px){
+#app{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 42%}
+aside{border-inline-start:0;border-top:1px solid var(--line)}
+h1{font-size:34px}
+#card{bottom:30px}
+}
+@media(prefers-reduced-motion:reduce){#needle{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="map">
+  <div id="load">جارٍ تحميل القرية…</div>
+  <header><h1 id="t-title">كفيرت</h1><p id="t-sub">خريطة القرية ثلاثية الأبعاد · قضاء جنين</p></header>
+  <div id="tools">
+   <button class="tb" id="compass" title="الشمال للأعلى" aria-label="North up"><svg viewBox="0 0 24 24"><g id="needle"><path d="M12 2l4 10h-8z" fill="#c8102e"/><path d="M12 22l-4-10h8z" fill="#8a8170"/></g></svg></button>
+   <button class="tb" id="view" title="منظر علوي" aria-label="Top view">2D</button>
+   <button class="tb" id="home" title="العودة إلى وسط القرية" aria-label="Reset view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg></button>
+   <button class="tb" id="photo" title="صورة القمر الصناعي" aria-label="Satellite ground" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg></button>
+   <button class="tb" id="locate" title="أين أنا؟" aria-label="My location" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+   <button class="tb" id="lang" aria-label="Language">EN</button>
+  </div>
+  <div id="labels"></div>
+  <div id="me" hidden><i></i><span></span></div>
+  <div id="note" role="status"></div>
+  <div id="card"><b id="c-t"></b><div id="c-d" style="color:var(--mute);font-size:14px"></div>
+   <div class="row"><button class="btn pri" id="c-from">انطلق من هنا</button><button class="btn" id="c-to">اذهب إلى هنا</button><button class="btn" id="c-x" aria-label="Close">×</button></div></div>
+  <div id="attr">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Microsoft Building Footprints (ODbL) · AWS Terrain Tiles <span id="esri"> · Powered by <a href="https://www.esri.com">Esri</a> · Imagery: Esri, Vantor, Earthstar Geographics, and the GIS User Community</span></div>
+ </div>
+ <aside>
+  <h2 id="t-find">ابحث عن مكان</h2>
+  <input id="q" type="search" placeholder="مسجد، مدرسة، دكان…" aria-label="Search">
+  <div id="list"></div>
+  <h2 id="t-dir">كيف أصل؟</h2>
+  <label for="from" id="t-from">من</label><select id="from"></select>
+  <label for="to" id="t-to">إلى</label><select id="to"></select>
+  <div id="res"><strong id="r-d"></strong><span id="r-t"></span></div>
+  <p id="t-tip" style="font-size:14px;color:var(--mute);margin:10px 0 0">اضغط على أي بيت في الخريطة لتجعله نقطة انطلاق أو وجهة.</p>
+  <div class="stat" id="stats"></div>
+  <details><summary id="t-about">عن هذه الخريطة</summary><div id="about"></div></details>
+ </aside>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const T = {
+ ar:{title:'كفيرت',sub:'خريطة القرية ثلاثية الأبعاد · قضاء جنين',find:'ابحث عن مكان',q:'مسجد، مدرسة، دكان…',dir:'كيف أصل؟',from:'من',to:'إلى',choose:'— اختر —',
+  tip:'اضغط على أي بيت في الخريطة لتجعله نقطة انطلاق أو وجهة.',about:'عن هذه الخريطة',load:'جارٍ تحميل القرية…',bld:'بيت / مبنى',
+  floors:n=>n<=1?'طابق واحد تقريباً':n==2?'طابقان تقريباً':`نحو ${num(n)} طوابق`,srcOsm:'مرسوم في OpenStreetMap',srcMs:'مكتشف آلياً من صور الأقمار الصناعية',
+  cFrom:'انطلق من هنا',cTo:'اذهب إلى هنا',myB:'البيت الذي اخترته',m:'م',walk:m=>'نحو ' + (m === 1 ? 'دقيقة' : m === 2 ? 'دقيقتين' : num(m) + (m <= 10 ? ' دقائق' : ' دقيقة')) + ' مشياً',noRoute:'لا يوجد طريق مرسوم بين النقطتين بعد.',
+  sBld:'مبنى',sRoad:'طريق',sPlace:'مكان',view2:'2D',view3:'3D',
+  aboutHtml:`<p>بُنيت هذه الخريطة مجاناً من بيانات مفتوحة: الطرق وأسماء الأماكن من OpenStreetMap، وحدود المباني من بيانات Microsoft المفتوحة، والتضاريس من بيانات الارتفاع المجانية.</p>
+  <ul><li>صورة الأرض من Esri، التُقطت في تشرين الأول ٢٠٢٣، وتحتاج إلى إنترنت.</li><li>ارتفاعات البيوت تقديرية (حسب مساحة البيت)، وبعض البيوت الجديدة قد لا تظهر.</li><li>المسارات تتبع الطرق المرسومة فقط.</li></ul>
+  <p><b>ساعد في تحسينها:</b> أضف اسم بيتك أو دكانك أو أي طريق ناقص في <a href="https://www.openstreetmap.org/#map=17/32.4435/35.2042">OpenStreetMap</a> (أو بتطبيق StreetComplete على الهاتف)، وستظهر الإضافات في تطبيقَي Organic Maps وOsmAnd المجانيين عند تحديث خرائطهما، وتظهر هنا عندما نحدّث بيانات هذه الصفحة.</p>`},
+ en:{title:'Kufeirit',sub:'3D village map · Jenin district',find:'Find a place',q:'Mosque, school, shop…',dir:'How do I get there?',from:'From',to:'To',choose:'— choose —',
+  tip:'Tap any house on the map to make it a start point or destination.',about:'About this map',load:'Loading the village…',bld:'House / building',
+  floors:n=>n<=1?'about 1 floor':`about ${n} floors`,srcOsm:'Drawn in OpenStreetMap',srcMs:'Detected automatically from satellite images',
+  cFrom:'Start here',cTo:'Go here',myB:'The house you picked',m:'m',walk:m=>`about ${m} min walk`,noRoute:'No mapped road connects these two points yet.',
+  sBld:'buildings',sRoad:'roads',sPlace:'places',view2:'2D',view3:'3D',
+  aboutHtml:`<p>Built for free from open data: roads and place names from OpenStreetMap, building outlines from Microsoft's open building footprints, and terrain from free elevation data.</p>
+  <ul><li>The ground photo is from Esri, taken in October 2023, and needs internet.</li><li>House heights are estimates (from each footprint's size), and some new houses may be missing.</li><li>Directions follow mapped roads only.</li></ul>
+  <p><b>Help improve it:</b> add your house, shop or a missing road in <a href="https://www.openstreetmap.org/#map=17/32.4435/35.2042">OpenStreetMap</a> (or with the StreetComplete phone app). Additions reach the free offline apps Organic Maps and OsmAnd when their maps update, and appear here when this page's data is refreshed.</p>`}
+};
+let L = 'ar';
+const $ = id => document.getElementById(id);
+const num = n => L === 'ar' ? Number(n).toLocaleString('ar-EG') : String(n);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KIND = {place_of_worship:{ar:'مسجد',en:'Mosque'},school:{ar:'مدرسة',en:'School'},kindergarten:{ar:'روضة أطفال',en:'Kindergarten'},shop:{ar:'دكان',en:'Shop'},pitch:{ar:'ملعب',en:'Sports ground'}};
+
+const map = $('map');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+map.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 2, 12000);
+const controls = new THREE.MapControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.12;
+controls.maxPolarAngle = 1.35; controls.minDistance = 40; controls.maxDistance = 3200;
+controls.screenSpacePanning = false;
+scene.add(new THREE.HemisphereLight(0xfff6e5, 0x5a5440, 0.55));
+const sun = new THREE.DirectionalLight(0xfff4e0, 0.7); sun.position.set(-600, 900, 500); scene.add(sun);
+
+function skyColour(){ return getComputedStyle(map).backgroundColor; }
+function applySky(){ const c = new THREE.Color(skyColour()); scene.background = c; scene.fog = new THREE.Fog(c, 2600, 6000); }
+new MutationObserver(applySky).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applySky);
+
+let S, H, hAt, places = [], graph, routeMesh = null, hiMesh = null, triB, B = [], sel = null, custom = null;
+
+function resize(){ const w = map.clientWidth, h = map.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+const ro = new ResizeObserver(resize); ro.observe(map);
+
+// three: x = east, y = up, z = -north
+const V = (x, y, h) => [x, h, -y];
+
+function buildTerrain(t){
+ const {nx, ny, x0, x1, y0, y1} = t;
+ H = Float32Array.from(t.h, v => v / 10);
+ hAt = (x, y) => {
+  let fx = (x - x0) / (x1 - x0) * (nx - 1), fy = (y1 - y) / (y1 - y0) * (ny - 1);
+  fx = Math.max(0, Math.min(nx - 1.001, fx)); fy = Math.max(0, Math.min(ny - 1.001, fy));
+  const i = fx | 0, j = fy | 0, a = fx - i, b = fy - j, k = j * nx + i;
+  return H[k]*(1-a)*(1-b) + H[k+1]*a*(1-b) + H[k+nx]*(1-a)*b + H[k+nx+1]*a*b;
+ };
+ let hmax = 0; for (const v of H) if (v > hmax) hmax = v;
+ const pos = new Float32Array(nx*ny*3), col = new Float32Array(nx*ny*3);
+ const lo = new THREE.Color('#6f7c3a'), mid = new THREE.Color('#a39a68'), hi = new THREE.Color('#c9bd94'), c = new THREE.Color();
+ for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++){
+  const k = j*nx + i, x = x0 + (x1-x0)*i/(nx-1), y = y1 - (y1-y0)*j/(ny-1), h = H[k];
+  pos.set(V(x, y, h), k*3);
+  const f = h / hmax; f < .5 ? c.copy(lo).lerp(mid, f*2) : c.copy(mid).lerp(hi, (f-.5)*2);
+  col.set([c.r, c.g, c.b], k*3);
+ }
+ const idx = [];
+ for (let j = 0; j < ny-1; j++) for (let i = 0; i < nx-1; i++){ const k = j*nx+i; idx.push(k, k+nx, k+1, k+1, k+nx, k+nx+1); }
+ const g = new THREE.BufferGeometry();
+ g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+ g.setIndex(idx); g.computeVertexNormals();
+ const plain = new THREE.MeshLambertMaterial({vertexColors:true}), m = new THREE.Mesh(g, plain); ground = {m, g, plain};
+ scene.add(m);
+}
+
+function footprintGeom(list){
+ const pos = [], tri = [];
+ for (const bi of list){
+  const b = B[bi], p = b.pts, n = p.length / 2;
+  const top = b.base + b.h, start = pos.length / 9;
+  const ring = []; for (let i = 0; i < n; i++) ring.push(new THREE.Vector2(p[2*i], p[2*i+1]));
+  for (let i = 0; i < n; i++){
+   const a = ring[i], c = ring[(i+1)%n];
+   pos.push(...V(a.x,a.y,b.base), ...V(c.x,c.y,b.base), ...V(c.x,c.y,top), ...V(a.x,a.y,b.base), ...V(c.x,c.y,top), ...V(a.x,a.y,top));
+  }
+  for (const f of THREE.ShapeUtils.triangulateShape(ring, [])) for (const q of f) pos.push(...V(ring[q].x, ring[q].y, top));
+  const end = pos.length / 9; for (let t = start; t < end; t++) tri.push(bi);
+ }
+ const g = new THREE.BufferGeometry();
+ g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+ return [g, tri];
+}
+
+let bMesh, ground, roadMats = [];
+// ---- live satellite photo (Esri), loaded tile by tile and never stored ----
+const TILES = window.ESRI_KEY
+ ? (z, x, y) => `https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}?token=${encodeURIComponent(window.ESRI_KEY)}`
+ : (z, x, y) => `https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+const NOTE = {wait:{ar:'جارٍ تحميل صورة القمر الصناعي…', en:'Loading the satellite photo…'}, fail:{ar:'تعذّر تحميل الصورة، والخريطة المرسومة تعمل.', en:'Photo unavailable. The drawn map still works.'}};
+Object.assign(NOTE, {find:{ar:'جارٍ تحديد موقعك…', en:'Finding your location…'}, denied:{ar:'لم يُسمح باستخدام الموقع. اسمح به من إعدادات المتصفح ثم اضغط الزر مرة أخرى.', en:'Location is not allowed. Allow it in your browser settings, then press the button again.'},
+ nogps:{ar:'تعذّر تحديد موقعك. جرّب في مكان مفتوح.', en:'Could not find your location. Try outdoors.'}, away:{ar:'أنت خارج حدود خريطة كفيرت.', en:'You are outside the Kufeirit map.'}});
+const ME = {ar:'أنت هنا', en:'You are here'}, MYPOS = {ar:'موقعي الآن', en:'My location'};
+let me = null, watchId = null, firstFix = false;
+function stopLocate(){ if (watchId !== null) navigator.geolocation.clearWatch(watchId); watchId = null; me = null; $('me').hidden = true; $('locate').setAttribute('aria-pressed', 'false'); renderPlaces(); doRoute(); }
+function onFix(p){
+ if (watchId === null) return;
+ const {longitude, latitude, accuracy} = p.coords, t = S.terrain;
+ const x = (longitude - S.origin[0]) * 111320 * Math.cos(S.origin[1] * Math.PI / 180), y = (latitude - S.origin[1]) * 110574;
+ if (x < t.x0 || x > t.x1 || y < t.y0 || y > t.y1){ stopLocate(); note('away'); return; }
+ const isNew = !me; me = {x, y, acc: accuracy};
+ $('me').hidden = false; if (['find', 'nogps'].includes(noteKey)) note('');
+ if (isNew){ renderPlaces(); flyTo(x, y, 320); }
+}
+function onFixError(e){ if (watchId === null) return; if (e.code === 1){ stopLocate(); note('denied'); } else if (!me) note('nogps'); }
+$('locate').onclick = () => {
+ if (watchId !== null){ stopLocate(); note(''); return; }
+ if (!navigator.geolocation){ note('nogps'); return; }
+ $('locate').setAttribute('aria-pressed', 'true'); note('find');
+ watchId = navigator.geolocation.watchPosition(onFix, onFixError, {enableHighAccuracy:true, maximumAge:5000, timeout:20000});
+};
+function drawMe(){
+ if (!me) return;
+ const w = map.clientWidth, h = map.clientHeight, v = new THREE.Vector3(me.x, hAt(me.x, me.y) + 2, -me.y).project(camera), el = $('me');
+ el.style.visibility = v.z < 1 ? '' : 'hidden'; el.style.transform = `translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px)`;
+ el.lastElementChild.textContent = ME[L] + (me.acc > 25 ? ` ±${num(Math.round(me.acc))} ${T[L].m}` : '');
+}
+let noteKey = '';
+const note = k => { noteKey = k; $('note').textContent = k ? NOTE[k][L] : ''; };
+const merc = (x, y, z) => { // local metres -> tile coordinates
+ const lon = S.origin[0] + x / (111320 * Math.cos(S.origin[1] * Math.PI / 180)), lat = (S.origin[1] + y / 110574) * Math.PI / 180, n = 2 ** z;
+ return [(lon + 180) / 360 * n, (1 - Math.asinh(Math.tan(lat)) / Math.PI) / 2 * n];
+};
+async function photoTexture(z, a, b, cover){
+ const [ax, ay] = merc(a[0], a[1], z), [bx, by] = merc(b[0], b[1], z); // a = north-west, b = south-east
+ const x0 = Math.floor(ax), y0 = Math.floor(ay), nx = Math.floor(bx) - x0 + 1, ny = Math.floor(by) - y0 + 1;
+ const cv = document.createElement('canvas'); cv.width = nx * 256; cv.height = ny * 256; const c = cv.getContext('2d');
+ const jobs = []; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) jobs.push([i, j]);
+ let bad = 0; const total = jobs.length;
+ const worker = async () => { for (let q; (q = jobs.pop());) await new Promise(ok => {
+  const im = new Image(); im.crossOrigin = 'anonymous';
+  im.onload = () => { c.drawImage(im, q[0] * 256, q[1] * 256); ok(); }; im.onerror = () => { bad++; ok(); };
+  im.src = TILES(z, x0 + q[0], y0 + q[1]); }); };
+ await Promise.all(Array.from({length: 8}, worker));
+ if (bad > total * 0.05) throw new Error(`photo tiles missing: ${bad}/${total}`);
+ const t = new THREE.CanvasTexture(cv); t.anisotropy = 8;
+ return {t, uv: (x, y) => { const [u, v] = merc(x, y, z); return [(u - x0) / nx, 1 - (v - y0) / ny]; }};
+}
+const DETAIL = [[-720, 860], [1010, -560]]; // the built-up part, in metres from the map centre
+let photoMeshes = null, photoOn = true, photoBusy = false;
+function uvFor(g, uv){ const p = g.attributes.position, a = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) a.set(uv(p.getX(i), -p.getZ(i)), i * 2); g.setAttribute('uv', new THREE.BufferAttribute(a, 2)); }
+const inside = (x, y) => x > DETAIL[0][0] && x < DETAIL[1][0] && y < DETAIL[0][1] && y > DETAIL[1][1];
+async function loadPhoto(){
+ const t = S.terrain, wide = await photoTexture(17, [t.x0, t.y1], [t.x1, t.y0]);
+ const out = [];
+ const g1 = ground.g.clone(); uvFor(g1, wide.uv); out.push(new THREE.Mesh(g1, new THREE.MeshBasicMaterial({map: wide.t})));
+ const roofs = (keep, tex) => { const pos = []; B.forEach(b => { if (!keep(b.cx, b.cy)) return;
+   const ring = []; for (let i = 0; i < b.pts.length; i += 2) ring.push(new THREE.Vector2(b.pts[i], b.pts[i+1]));
+   for (const f of THREE.ShapeUtils.triangulateShape(ring, [])) for (const q of f) pos.push(...V(ring[q].x, ring[q].y, b.base + b.h + 0.06)); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); uvFor(g, tex.uv);
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({map: tex.t, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1})); };
+ out.push(roofs((x, y) => !inside(x, y), wide));
+ out.forEach(o => { o.visible = false; scene.add(o); }); photoMeshes = out; applyPhoto();
+ const near = await photoTexture(18, DETAIL[0], DETAIL[1]);
+ const g2 = ground.g.clone(), p = g2.attributes.position, ix = ground.g.index.array, keep = [];
+ for (let i = 0; i < ix.length; i += 3) if ([0, 1, 2].every(k => inside(p.getX(ix[i+k]), -p.getZ(ix[i+k])))) keep.push(ix[i], ix[i+1], ix[i+2]);
+ g2.setIndex(keep); uvFor(g2, near.uv);
+ for (const o of [new THREE.Mesh(g2, new THREE.MeshBasicMaterial({map: near.t, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1})), roofs(inside, near)]){ scene.add(o); out.push(o); }
+}
+function applyPhoto(){
+ const v = photoOn && !!photoMeshes;
+ if (photoMeshes) photoMeshes.forEach(o => { o.visible = v; });
+ ground.m.visible = !v; roadMats.forEach(m => { m.opacity = v ? 0.22 : 1; m.transparent = v; m.depthWrite = !v; m.needsUpdate = true; });
+ $('photo').setAttribute('aria-pressed', photoOn); $('esri').style.display = photoOn ? '' : 'none';
+}
+async function startPhoto(){
+ if (photoBusy || photoMeshes) return;
+ if (!window.ESRI_KEY && !local){ photoOn = false; applyPhoto(); $('photo').style.display = 'none'; return; } // a public site must use the owner's key
+ photoBusy = true; note('wait');
+ try { await loadPhoto(); note(''); } catch (e) { console.warn(e.message); note('fail'); if (!photoMeshes) photoOn = false; }
+ photoBusy = false; applyPhoto();
+}
+$('photo').onclick = () => { photoOn = !photoOn; if (!photoOn) note(''); applyPhoto(); if (photoOn) startPhoto(); };
+function buildBuildings(list){
+ B = list.map(([h, osm, pts]) => {
+  let mn = Infinity, mx = -Infinity, cx = 0, cy = 0;
+  for (let i = 0; i < pts.length; i += 2){ const g = hAt(pts[i], pts[i+1]); mn = Math.min(mn, g); mx = Math.max(mx, g); cx += pts[i]; cy += pts[i+1]; }
+  const n = pts.length / 2;
+  return {pts, osm, h: h + (mx - mn), hEst: h, base: mn - 0.3, cx: cx/n, cy: cy/n};
+ });
+ const [g, tri] = footprintGeom(B.map((_, i) => i));
+ triB = tri;
+ bMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({color:'#f1e8d4', side:THREE.DoubleSide}));
+ scene.add(bMesh);
+}
+
+function ribbon(coords, w, lift, out){
+ // densify, then offset left/right
+ const P = [];
+ for (let i = 0; i < coords.length - 2; i += 2){
+  const ax = coords[i], ay = coords[i+1], bx = coords[i+2], by = coords[i+3], d = Math.hypot(bx-ax, by-ay), s = Math.max(1, Math.ceil(d / 5));
+  for (let k = 0; k < s; k++) P.push([ax + (bx-ax)*k/s, ay + (by-ay)*k/s]);
+ }
+ P.push([coords[coords.length-2], coords[coords.length-1]]);
+ for (let i = 0; i < P.length - 1; i++){
+  const [ax, ay] = P[i], [bx, by] = P[i+1], d = Math.hypot(bx-ax, by-ay) || 1, nx = -(by-ay)/d*w/2, ny = (bx-ax)/d*w/2;
+  const q = [[ax+nx, ay+ny], [ax-nx, ay-ny], [bx-nx, by-ny], [bx+nx, by+ny]].map(([x, y]) => V(x, y, hAt(x, y) + lift));
+  out.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
+ }
+}
+const WID = {secondary:9, tertiary:7.5, residential:5.5, unclassified:5.5, service:3.5, track:3, path:2, footway:2};
+function buildRoads(roads){
+ const paved = [], track = [];
+ for (const [k, , c] of roads) ribbon(c, WID[k] || 4, 0.5, k === 'track' || k === 'path' ? track : paved);
+ for (const [arr, colour] of [[paved, '#fbf8f1'], [track, '#c9a86b']]){
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals();
+  const rm = new THREE.MeshLambertMaterial({color:colour, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2}); roadMats.push(rm); scene.add(new THREE.Mesh(g, rm));
+ }
+ // routing graph: vertices shared by road ways
+ const id = new Map(), xy = [], adj = [];
+ const node = (x, y) => { const k = x + ',' + y; if (!id.has(k)){ id.set(k, xy.length); xy.push([x, y]); adj.push([]); } return id.get(k); };
+ for (const [, , c] of roads) for (let i = 0; i < c.length - 2; i += 2){
+  const a = node(c[i], c[i+1]), b = node(c[i+2], c[i+3]), d = Math.hypot(c[i+2]-c[i], c[i+3]-c[i+1]);
+  adj[a].push([b, d]); adj[b].push([a, d]);
+ }
+ graph = {xy, adj};
+}
+function nearest(x, y){ let best = -1, bd = Infinity; graph.xy.forEach(([a, b], i) => { const d = (a-x)**2 + (b-y)**2; if (d < bd){ bd = d; best = i; } }); return [best, Math.sqrt(bd)]; }
+function route(A, Bp){
+ const [s, ds] = nearest(A.x, A.y), [t, dt] = nearest(Bp.x, Bp.y), n = graph.xy.length;
+ const dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), done = new Uint8Array(n);
+ dist[s] = 0;
+ for (;;){
+  let u = -1, bd = Infinity; for (let i = 0; i < n; i++) if (!done[i] && dist[i] < bd){ bd = dist[i]; u = i; }
+  if (u < 0 || u === t) break; done[u] = 1;
+  for (const [v, w] of graph.adj[u]) if (dist[u] + w < dist[v]){ dist[v] = dist[u] + w; prev[v] = u; }
+ }
+ if (!isFinite(dist[t])) return null;
+ const pts = [Bp.x, Bp.y]; for (let v = t; v >= 0; v = prev[v]) pts.push(...graph.xy[v]); pts.push(A.x, A.y);
+ return {pts, len: dist[t] + ds + dt};
+}
+
+// ---- places, labels, list ----
+const labels = $('labels');
+function placeName(p){ return L === 'ar' ? p.ar : p.en; }
+function renderPlaces(){
+ labels.innerHTML = places.map((p, i) => `<div class="lab" data-i="${i}"><i class="k-${esc(p.kind)}"></i>${esc(placeName(p))}</div>`).join('');
+ const q = $('q').value.trim().toLowerCase();
+ $('list').innerHTML = places.map((p, i) => ({p, i}))
+  .filter(({p}) => !q || (p.ar + ' ' + p.en + ' ' + KIND[p.kind].ar + ' ' + KIND[p.kind].en).toLowerCase().includes(q))
+  .map(({p, i}) => `<button class="pl" data-i="${i}"><i class="k-${esc(p.kind)}"></i><span>${esc(placeName(p))}<small>${esc(KIND[p.kind][L])}</small></span></button>`).join('');
+ const opts = [`<option value="">${T[L].choose}</option>`].concat(places.map((p, i) => `<option value="p${i}">${esc(placeName(p))}</option>`));
+ if (me) opts.splice(1, 0, `<option value="me">${MYPOS[L]}</option>`);
+ if (custom) opts.push(`<option value="c">${T[L].myB}</option>`);
+ for (const s of ['from', 'to']){ const v = $(s).value; $(s).innerHTML = opts.join(''); $(s).value = v; }
+}
+const tmp = new THREE.Vector3();
+function updateLabels(){
+ const w = map.clientWidth, h = map.clientHeight;
+ labels.querySelectorAll('.lab').forEach(el => {
+  const p = places[+el.dataset.i];
+  tmp.set(p.x, p.g + 6, -p.y).project(camera);
+  const vis = tmp.z < 1 && Math.abs(tmp.x) < 1.1 && Math.abs(tmp.y) < 1.1;
+  el.style.display = vis ? '' : 'none';
+  if (vis) el.style.transform = `translate(${(tmp.x+1)/2*w}px,${(1-tmp.y)/2*h}px) translate(-50%,-100%)`;
+  el.classList.toggle('on', sel && sel.type === 'p' && sel.i === +el.dataset.i);
+ });
+}
+
+// ---- camera moves ----
+let anim = null;
+function flyTo(x, y, dist, polar, az){
+ const g = hAt(x, y), tgt = new THREE.Vector3(x, g, -y);
+ const off = camera.position.clone().sub(controls.target);
+ const sph = new THREE.Spherical().setFromVector3(off);
+ const to = new THREE.Spherical(dist ?? Math.min(sph.radius, 420), polar ?? Math.min(sph.phi, 1.0), az ?? sph.theta);
+ const from = {t: controls.target.clone(), s: sph.clone()}, t0 = performance.now(), dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 900;
+ let dTheta = to.theta - from.s.theta; dTheta = Math.atan2(Math.sin(dTheta), Math.cos(dTheta));
+ anim = now => {
+  const k = Math.min(1, (now - t0) / dur), e = k < .5 ? 2*k*k : 1 - (-2*k + 2)**2 / 2;
+  controls.target.lerpVectors(from.t, tgt, e);
+  const s = new THREE.Spherical(from.s.radius + (to.radius - from.s.radius)*e, from.s.phi + (to.phi - from.s.phi)*e, from.s.theta + dTheta*e);
+  camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(s));
+  if (k >= 1) anim = null;
+ };
+}
+const home = () => flyTo(S.centre[0], S.centre[1], 900, 0.95, 0.5);
+let top2d = false;
+$('home').onclick = () => { top2d = false; $('view').textContent = T[L].view2; home(); };
+$('compass').onclick = () => flyTo(controls.target.x, -controls.target.z, undefined, undefined, 0);
+$('view').onclick = () => { top2d = !top2d; $('view').textContent = top2d ? T[L].view3 : T[L].view2; flyTo(controls.target.x, -controls.target.z, undefined, top2d ? 0.001 : 0.95); };
+
+// ---- selection ----
+function showCard(title, desc){ $('c-t').textContent = title; $('c-d').textContent = desc; $('card').classList.add('show'); }
+function clearHi(){ if (hiMesh){ scene.remove(hiMesh); hiMesh.geometry.dispose(); hiMesh = null; } }
+function selectPlace(i){
+ const p = places[i]; sel = {type:'p', i, x:p.x, y:p.y};
+ clearHi(); flyTo(p.x, p.y, 320);
+ showCard(placeName(p), KIND[p.kind][L]);
+ document.querySelectorAll('.pl').forEach(b => b.classList.toggle('on', +b.dataset.i === i));
+}
+function selectBuilding(bi){
+ const b = B[bi]; sel = {type:'b', i:bi, x:b.cx, y:b.cy};
+ clearHi();
+ const [g] = footprintGeom([bi]);
+ hiMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({color:'#c8102e', side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-1}));
+ scene.add(hiMesh);
+ showCard(T[L].bld, T[L].floors(Math.max(1, Math.round(b.hEst / 3.2))) + ' · ' + (b.osm ? T[L].srcOsm : T[L].srcMs));
+}
+labels.addEventListener('click', e => { const el = e.target.closest('.lab'); if (el) selectPlace(+el.dataset.i); });
+$('list').addEventListener('click', e => { const el = e.target.closest('.pl'); if (el) selectPlace(+el.dataset.i); });
+$('q').addEventListener('input', renderPlaces);
+$('c-x').onclick = () => { $('card').classList.remove('show'); clearHi(); sel = null; };
+function useSel(which){
+ if (!sel) return;
+ if (sel.type === 'p') $(which).value = 'p' + sel.i;
+ else { custom = {x:sel.x, y:sel.y}; renderPlaces(); $(which).value = 'c'; }
+ $('card').classList.remove('show'); doRoute();
+}
+$('c-from').onclick = () => useSel('from');
+$('c-to').onclick = () => useSel('to');
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; anim = null; });
+renderer.domElement.addEventListener('pointerup', e => {
+ if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+ const r = renderer.domElement.getBoundingClientRect();
+ ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+ ray.setFromCamera(ptr, camera);
+ const hit = ray.intersectObject(bMesh)[0];
+ if (hit) selectBuilding(triB[hit.faceIndex]);
+});
+
+// ---- directions ----
+function endpoint(v){ if (!v) return null; if (v === 'c') return custom; if (v === 'me') return me; const p = places[+v.slice(1)]; return {x:p.x, y:p.y}; }
+function doRoute(){
+ if (routeMesh){ scene.remove(routeMesh); routeMesh.geometry.dispose(); routeMesh = null; }
+ const a = endpoint($('from').value), b = endpoint($('to').value), res = $('res');
+ if (!a || !b){ res.classList.remove('show'); return; }
+ const r = route(a, b);
+ res.classList.add('show');
+ if (!r){ $('r-d').textContent = ''; $('r-t').textContent = T[L].noRoute; return; }
+ const arr = []; ribbon(r.pts, 4.5, 1.2, arr);
+ const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+ routeMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({color:'#c8102e', side:THREE.DoubleSide, depthTest:false, transparent:true, opacity:.92}));
+ routeMesh.renderOrder = 10; scene.add(routeMesh);
+ const m = Math.round(r.len / 10) * 10;
+ $('r-d').textContent = num(m) + ' ' + T[L].m;
+ $('r-t').textContent = T[L].walk(Math.max(1, Math.round(r.len / 75)));
+ flyTo((a.x + b.x) / 2, (a.y + b.y) / 2, Math.max(260, Math.hypot(a.x - b.x, a.y - b.y) * 1.4));
+}
+$('from').onchange = doRoute; $('to').onchange = doRoute;
+
+// ---- language ----
+function setLang(l){
+ L = l; const t = T[l];
+ document.documentElement.lang = l; document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
+ $('lang').textContent = l === 'ar' ? 'EN' : 'ع';
+ for (const k of ['title', 'sub', 'find', 'dir', 'from', 'to', 'tip', 'about']) $('t-' + k).textContent = t[k];
+ $('q').placeholder = t.q; $('c-from').textContent = t.cFrom; $('c-to').textContent = t.cTo;
+ $('view').textContent = top2d ? t.view3 : t.view2;
+ $('about').innerHTML = t.aboutHtml; if (noteKey) note(noteKey);
+ document.title = l === 'ar' ? 'كفيرت – خريطة ثلاثية الأبعاد' : 'Kufeirit – 3D village map';
+ if (S){
+  $('stats').innerHTML = [[B.length, t.sBld], [S.roads.length, t.sRoad], [places.length, t.sPlace]].map(([n, s]) => `<div><b>${num(n)}</b>${esc(s)}</div>`).join('');
+  renderPlaces(); $('card').classList.remove('show'); doRoute();
+ }
+}
+$('lang').onclick = () => { try { localStorage.setItem('kuf-lang', L === 'ar' ? 'en' : 'ar'); } catch (e) {} setLang(L === 'ar' ? 'en' : 'ar'); };
+
+// ---- load ----
+async function load(){
+ const res = await fetch('scene.json');
+ const reader = res.body.getReader(); const parts = []; let got = 0;
+ for (;;){ const {done, value} = await reader.read(); if (done) break; parts.push(value); got += value.length; $('load').textContent = `${T[L].load} ${num(Math.round(got / 1024))} KB`; }
+ const buf = new Uint8Array(got); let o = 0; for (const p of parts){ buf.set(p, o); o += p.length; }
+ S = JSON.parse(new TextDecoder().decode(buf));
+ buildTerrain(S.terrain); buildBuildings(S.buildings); buildRoads(S.roads);
+ places = S.places.map(([kind, ar, en, [x, y]]) => ({kind, ar, en, x, y, g: hAt(x, y)}));
+ applySky(); resize();
+ camera.position.set(S.centre[0] + 500, hAt(S.centre[0], S.centre[1]) + 900, -S.centre[1] + 700);
+ controls.target.set(S.centre[0], hAt(S.centre[0], S.centre[1]), -S.centre[1]);
+ home();
+ let saved = 'ar'; try { saved = localStorage.getItem('kuf-lang') || 'ar'; } catch (e) {}
+ setLang(saved);
+ $('load').remove(); startPhoto();
+ const needle = $('needle');
+ renderer.setAnimationLoop(now => {
+  if (anim) anim(now); else controls.update();
+  renderer.render(scene, camera); updateLabels(); drawMe();
+  const az = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+  needle.style.transform = `rotate(${az * 180 / Math.PI}deg)`; needle.style.transformOrigin = '12px 12px';
+ });
+}
+setLang('ar');
+load().catch(err => { $('load').textContent = 'تعذّر تحميل الخريطة · Could not load the map'; console.error(err); });
+}
+</script>
+</body>
+</html>
